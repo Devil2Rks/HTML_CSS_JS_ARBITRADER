@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArbiTrade - Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="app_style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <img src="ArbiTrade.jpg" alt="ArbiTrade Logo">
+                <h1>ArbiTrade</h1>
+            </div>
+            <div class="user-controls">
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span id="userEmail">{{ current_user.email }}</span>
+                </div>
+                <button id="logoutButton" class="btn-secondary">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="card welcome-card">
+                <div class="card-header">
+                    <h2><i class="fas fa-tachometer-alt"></i> User Dashboard</h2>
+                </div>
+                <div class="card-body">
+                    <div class="welcome-message">
+                        <h3>Welcome back, <span id="welcomeUserName">{{ current_user.email.split('@')[0] }}</span>!</h3>
+                        <p>Access your premium arbitrage trading tools and track your usage below.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card apps-card">
+                <div class="card-header">
+                    <h2><i class="fas fa-th-large"></i> Trading Applications</h2>
+                </div>
+                <div class="card-body">
+                    <div class="app-tiles">
+                        <div class="app-tile">
+                            <div class="app-icon">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                            <div class="app-info">
+                                <h3>Arbitrage Stock Trading</h3>
+                                <p>Find and exploit price differences across stock markets</p>
+                                <div class="app-usage" id="ArbitrageStockTradingUsage">
+                                    <div class="usage-bar">
+                                        <div class="usage-progress" style="width: 0%"></div>
+                                    </div>
+                                    <span class="usage-text">0 out of 30</span>
+                                </div>
+                                <a href="/app1" class="btn-primary app-link" data-app="Arbitrage Stock Trading" onclick="trackUsage('Arbitrage Stock Trading')">
+                                    <i class="fas fa-external-link-alt"></i> Launch Application
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="app-tile">
+                            <div class="app-icon">
+                                <i class="fab fa-bitcoin"></i>
+                            </div>
+                            <div class="app-info">
+                                <h3>Arbitrage Crypto Trading</h3>
+                                <p>Discover arbitrage opportunities across crypto exchanges</p>
+                                <div class="app-usage" id="ArbitrageCryptoTradingUsage">
+                                    <div class="usage-bar">
+                                        <div class="usage-progress" style="width: 0%"></div>
+                                    </div>
+                                    <span class="usage-text">0 out of 30</span>
+                                </div>
+                                <a href="/app2" class="btn-primary app-link" data-app="Arbitrage Crypto Trading" onclick="trackUsage('Arbitrage Crypto Trading')">
+                                    <i class="fas fa-external-link-alt"></i> Launch Application
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card usage-card">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-bar"></i> Usage Statistics</h2>
+                    <button class="btn-secondary" onclick="refreshUsageData()">
+                        <i class="fas fa-sync-alt"></i> Refresh Data
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="usage-stats">
+                        <div class="total-usage">
+                            <h3>Total Usage</h3>
+                            <div class="usage-large">
+                                <div class="usage-chart">
+                                    <div class="usage-donut">
+                                        <div class="usage-center" id="usagePercentDisplay">0%</div>
+                                    </div>
+                                </div>
+                                <div class="usage-info">
+                                    <p id="totalUsage">0 out of 30</p>
+                                    <p class="usage-note">Monthly limit resets on the 1st</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="usage-details">
+                            <div class="usage-detail">
+                                <div class="detail-header">
+                                    <h4>Stock Trading Usage</h4>
+                                    <button class="btn-sm" onclick="getAppUsage('Arbitrage Stock Trading')">
+                                        <i class="fas fa-sync-alt"></i>
+                                    </button>
+                                </div>
+                                <progress id="stockProgressBar" value="0" max="30"></progress>
+                                <p class="detail-stat" id="stockUsageDetail">0 sessions used</p>
+                            </div>
+
+                            <div class="usage-detail">
+                                <div class="detail-header">
+                                    <h4>Crypto Trading Usage</h4>
+                                    <button class="btn-sm" onclick="getAppUsage('Arbitrage Crypto Trading')">
+                                        <i class="fas fa-sync-alt"></i>
+                                    </button>
+                                </div>
+                                <progress id="cryptoProgressBar" value="0" max="30"></progress>
+                                <p class="detail-stat" id="cryptoUsageDetail">0 sessions used</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Copyright © 2025 ArbiTrade. All rights reserved.</p>
+            <div class="social-links">
+                <a href="#" class="social-link"><i class="fab fa-twitter"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-telegram"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-discord"></i></a>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // Ensure the user's email is displayed dynamically
+        const userEmailElement = document.getElementById('userEmail');
+        const userEmail = '{{ current_user.email }}';  // Directly get the email passed from Flask
+        userEmailElement.textContent = userEmail;
+
+        // Also set the welcome name (first part of email before @)
+        const welcomeUserName = document.getElementById('welcomeUserName');
+        if (welcomeUserName) {
+            welcomeUserName.textContent = userEmail.split('@')[0];
+        }
+
+        async function trackUsage(appName) {
+            try {
+                const userId = '{{ user_id }}';  // Get user_id passed from Flask
+                const response = await fetch('/blockchain/track_usage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, app_name: appName })
+                });
+                const data = await response.json();
+                console.log("Usage tracked:", data);
+                
+                // Refresh usage data after tracking
+                getAppUsage(appName);
+            } catch (error) {
+                console.error("Error tracking usage:", error);
+            }
+        }
+
+        async function getAppUsage(appName) {
+            try {
+                // Show loading state
+                const usageElement = document.getElementById(`${appName.replace(/\s+/g, '')}Usage`);
+                const usageText = usageElement.querySelector('.usage-text');
+                if (usageText) {
+                    usageText.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+                }
+
+                const userId = '{{ user_id }}';  // Get user_id passed from Flask
+                const response = await fetch(`/blockchain/user_usage?user_id=${userId}&app_name=${appName}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    if (usageText) {
+                        usageText.textContent = `Error: ${data.error}`;
+                    }
+                } else {
+                    // Update usage text
+                    if (usageText) {
+                        usageText.textContent = `${data.usage_count} out of 30`;
+                    }
+                    
+                    // Update progress bar
+                    const progressBar = usageElement.querySelector('.usage-progress');
+                    if (progressBar) {
+                        const percentage = (data.usage_count / 30) * 100;
+                        progressBar.style.width = `${percentage}%`;
+                        
+                        // Add warning class if usage is high
+                        if (percentage > 80) {
+                            progressBar.classList.add('high-usage');
+                        } else {
+                            progressBar.classList.remove('high-usage');
+                        }
+                    }
+                    
+                    // Update detailed usage stats
+                    const progressElement = document.getElementById(`${appName === 'Arbitrage Stock Trading' ? 'stock' : 'crypto'}ProgressBar`);
+                    if (progressElement) {
+                        progressElement.value = data.usage_count;
+                    }
+                    
+                    const detailElement = document.getElementById(`${appName === 'Arbitrage Stock Trading' ? 'stock' : 'crypto'}UsageDetail`);
+                    if (detailElement) {
+                        detailElement.textContent = `${data.usage_count} sessions used`;
+                    }
+                }
+
+                // Once we have both usage counts, update the total usage
+                updateTotalUsage();
+
+            } catch (error) {
+                console.error(`Error fetching usage for ${appName}:`, error);
+                const usageElement = document.getElementById(`${appName.replace(/\s+/g, '')}Usage`);
+                const usageText = usageElement.querySelector('.usage-text');
+                if (usageText) {
+                    usageText.textContent = `Error: ${error.message}`;
+                }
+            }
+        }
+
+        // Track the usage for both apps and display total usage
+        let stockTradingUsage = 0;
+        let cryptoTradingUsage = 0;
+
+        async function updateTotalUsage() {
+            const stockUsageText = document.querySelector('#ArbitrageStockTradingUsage .usage-text').textContent;
+            const cryptoUsageText = document.querySelector('#ArbitrageCryptoTradingUsage .usage-text').textContent;
+
+            // Parse the usage count from text content
+            stockTradingUsage = stockUsageText.includes('out of 30') ? parseInt(stockUsageText.split(' ')[0]) : 0;
+            cryptoTradingUsage = cryptoUsageText.includes('out of 30') ? parseInt(cryptoUsageText.split(' ')[0]) : 0;
+
+            const totalUsage = stockTradingUsage + cryptoTradingUsage;
+            const usagePercentage = Math.min(100, Math.round((totalUsage / 30) * 100));
+
+            // Update the total usage display
+            document.getElementById('totalUsage').textContent = `${totalUsage} out of 30`;
+            document.getElementById('usagePercentDisplay').textContent = `${usagePercentage}%`;
+            
+            // Update donut chart
+            document.querySelector('.usage-donut').style.background = 
+                `conic-gradient(var(--primary-color) ${usagePercentage}%, transparent ${usagePercentage}% 100%)`;
+
+            // Select all links
+            const appLinks = document.querySelectorAll('.app-link');
+
+            // Disable links if total usage exceeds 30
+            if (totalUsage > 29) {
+                appLinks.forEach(link => {
+                    link.classList.add('disabled'); // Add a CSS class to indicate disabled state
+                    link.onclick = function(event) {
+                        event.preventDefault(); // Prevent navigation
+                        showNotification('Usage limit exceeded! You cannot access this app.', 'error');
+                    };
+                });
+                
+                // Add a visual indicator
+                document.querySelector('.usage-large').classList.add('limit-reached');
+            } else {
+                appLinks.forEach(link => {
+                    link.classList.remove('disabled');
+                    const appName = link.getAttribute('data-app');
+                    link.onclick = function() { trackUsage(appName); }; // Re-enable tracking
+                });
+                
+                document.querySelector('.usage-large').classList.remove('limit-reached');
+            }
+        }
+
+        function refreshUsageData() {
+            getAppUsage('Arbitrage Stock Trading');
+            getAppUsage('Arbitrage Crypto Trading');
+            
+            // Show refresh animation
+            const refreshBtn = document.querySelector('.usage-card .btn-secondary i');
+            refreshBtn.classList.add('fa-spin');
+            setTimeout(() => {
+                refreshBtn.classList.remove('fa-spin');
+            }, 1000);
+        }
+
+        function showNotification(message, type = 'info') {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <div class="notification-content">
+                    <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
+                    <span>${message}</span>
+                </div>
+                <button class="notification-close"><i class="fas fa-times"></i></button>
+            `;
+            
+            // Add to document
+            document.body.appendChild(notification);
+            
+            // Show with animation
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 10);
+            
+            // Auto hide after 5 seconds
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    notification.remove();
+                }, 300);
+            }, 5000);
+            
+            // Close button functionality
+            notification.querySelector('.notification-close').addEventListener('click', () => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    notification.remove();
+                }, 300);
+            });
+        }
+
+        // Logout functionality
+        const logoutButton = document.getElementById('logoutButton');
+        if (logoutButton) {
+            logoutButton.addEventListener('click', async () => {
+                try {
+                    const response = await fetch('/auth/logout', { method: 'POST' });
+                    const data = await response.json();
+                    if (data.success) {
+                        showNotification('You have successfully logged out!');
+                        setTimeout(() => {
+                            window.location.href = '/';
+                        }, 1500);
+                    } else {
+                        showNotification(data.error || 'Logout failed.', 'error');
+                    }
+                } catch (error) {
+                    console.error('Error during logout:', error);
+                    showNotification('An error occurred during logout.', 'error');
+                }
+            });
+        }
+
+        // Automatically call getAppUsage for both apps when the page loads
+        window.onload = function() {
+            getAppUsage('Arbitrage Stock Trading');
+            getAppUsage('Arbitrage Crypto Trading');
+        };
+    </script>
+</body>
+</html>

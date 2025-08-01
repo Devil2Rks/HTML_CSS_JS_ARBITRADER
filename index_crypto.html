@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArbiTrade - Crypto Arbitrage Opportunities</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="crypto_style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <img src="ArbiTrade.jpg" alt="ArbiTrade Logo">
+                <h1>ArbiTrade</h1>
+            </div>
+            <nav>
+                <a href="{{ url_for('apps') }}" class="back-link"><i class="fas fa-arrow-left"></i> Dashboard</a>
+            </nav>
+        </header>
+
+        <div class="main-content">
+            <div class="card settings-card">
+                <div class="card-header">
+                    <h2><i class="fas fa-sliders-h"></i> Arbitrage Settings</h2>
+                </div>
+                <div class="card-body">
+                    <div class="input-group">
+                        <label for="profitThreshold">
+                            <i class="fas fa-dollar-sign"></i> Profit Threshold ($)
+                            <span class="tooltip" data-tooltip="Minimum profit required to highlight opportunities">?</span>
+                        </label>
+                        <div class="input-with-button">
+                            <input type="number" id="profitThreshold" placeholder="Enter minimum profit" value="100">
+                            <button id="updateProfitThreshold"><i class="fas fa-sync-alt"></i> Update</button>
+                        </div>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="assetValue">
+                            <i class="fab fa-bitcoin"></i> Asset Value (BTC)
+                            <span class="tooltip" data-tooltip="Amount of BTC to trade">?</span>
+                        </label>
+                        <input type="number" id="assetValue" placeholder="Enter asset value" value="1" step="0.1" min="0.1">
+                    </div>
+                    
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label for="transactionFee">
+                                <i class="fas fa-percentage"></i> Transaction Fee (%)
+                                <span class="tooltip" data-tooltip="Fee percentage per trade">?</span>
+                            </label>
+                            <input type="number" id="transactionFee" placeholder="Enter fee percentage" value="0.5" step="0.1">
+                        </div>
+                        
+                        <div class="input-group">
+                            <label for="slippage">
+                                <i class="fas fa-chart-line"></i> Slippage (%)
+                                <span class="tooltip" data-tooltip="Expected price slippage per trade">?</span>
+                            </label>
+                            <input type="number" id="slippage" placeholder="Enter slippage percentage" value="0.2" step="0.1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card opportunities-card">
+                <div class="card-header">
+                    <h2><i class="fas fa-exchange-alt"></i> Arbitrage Opportunities</h2>
+                    <div class="status-indicator">
+                        <span id="last-updated">Last updated: Just now</span>
+                        <span id="refresh-indicator" class="pulse"></span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-container">
+                        <table id="arbitrageTable">
+                            <thead>
+                                <tr>
+                                    <th>Exchange Pair</th>
+                                    <th>Buy Price</th>
+                                    <th>Sell Price</th>
+                                    <th>Net Profit</th>
+                                    <th>Profit %</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Table rows will be inserted here dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-area"></i> Performance Analysis</h2>
+                    <div class="chart-controls">
+                        <button id="toggleChartView" class="btn-secondary"><i class="fas fa-chart-line"></i> Toggle View</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Copyright © 2025 ArbiTrade. All rights reserved.</p>
+            <div class="social-links">
+                <a href="#" class="social-link"><i class="fab fa-twitter"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-telegram"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-discord"></i></a>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const popSound = new Audio('button-09a.mp3'); // Load sound
+
+        // Play sound when any input, button, or select is clicked
+        $(document).on('click', 'input, button, select', function () {
+            popSound.currentTime = 0;
+            popSound.play();
+        });
+
+        const exchangeLinks = {
+            "Coinbase": "https://www.coinbase.com/",
+            "CoinGecko": "https://www.coingecko.com/",
+            "Bitfinex": "https://www.bitfinex.com/",
+            "Kraken": "https://www.kraken.com/",
+            "KuCoin": "https://www.kucoin.com/",
+            "OKX": "https://www.okx.com/",
+            "Gemini": "https://www.gemini.com/"
+        };
+
+        let historicalData = [];
+        let chartInstance;
+        let chartType = 'line';
+        
+        function updateLastUpdated() {
+            const now = new Date();
+            const formattedTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            $('#last-updated').text(`Last updated: ${formattedTime}`);
+        }
+
+        function fetchArbitrageData() {
+            // Show loading indicator
+            $('#refresh-indicator').addClass('active');
+            
+            $.get('http://127.0.0.1:5000/app2/monitor_arbitrage', function (data) {
+                const arbitrageOpportunities = data.arbitrage_opportunities;
+                $('#arbitrageTable tbody').empty();
+
+                const profitThreshold = parseFloat($('#profitThreshold').val());
+                const assetValue = parseFloat($('#assetValue').val());
+                const transactionFee = parseFloat($('#transactionFee').val()) / 100;
+                const slippage = parseFloat($('#slippage').val()) / 100;
+
+                arbitrageOpportunities.forEach(function (opportunity) {
+                    const profit = parseFloat(opportunity.profit.replace('$', '').replace(',', ''));
+                    const profitPercentage = parseFloat(opportunity.profit_percentage);
+
+                    const adjustedProfit = (profit / 1) * assetValue;
+                    const netProfit = adjustedProfit - (adjustedProfit * (2 * transactionFee + 2 * slippage));
+                    const netProfitText = "$" + netProfit.toFixed(2);
+
+                    const isHighProfit = netProfit >= profitThreshold;
+                    
+                    const [buyExchange, sellExchange] = opportunity.pair.split(' to ');
+                    const buyLink = exchangeLinks[buyExchange] ? `<a href="${exchangeLinks[buyExchange]}" target="_blank">${buyExchange}</a>` : buyExchange;
+                    const sellLink = exchangeLinks[sellExchange] ? `<a href="${exchangeLinks[sellExchange]}" target="_blank">${sellExchange}</a>` : sellExchange;
+
+                    // Status indicator with appropriate icon
+                    const statusClass = isHighProfit ? 'high-profit' : 'low-profit';
+                    const statusIcon = isHighProfit ? 
+                                      '<i class="fas fa-check-circle"></i>' : 
+                                      '<i class="fas fa-times-circle"></i>';
+                    const statusText = isHighProfit ? 'Profitable' : 'Not Profitable';
+
+                    const row = `
+                        <tr class="${isHighProfit ? 'highlight' : ''}">
+                            <td><div class="exchange-pair">${buyLink} <i class="fas fa-arrow-right"></i> ${sellLink}</div></td>
+                            <td>${opportunity.buy_price}</td>
+                            <td>${opportunity.sell_price}</td>
+                            <td class="profit-cell ${netProfit >= 0 ? 'positive' : 'negative'}">${netProfitText}</td>
+                            <td>${profitPercentage}%</td>
+                            <td><span class="status-badge ${statusClass}">${statusIcon} ${statusText}</span></td>
+                        </tr>`;
+
+                    $('#arbitrageTable tbody').append(row);
+                    
+                    // Add to historical data with timestamp
+                    historicalData.push({
+                        pair: `${buyExchange}-${sellExchange}`,
+                        profit: netProfit,
+                        timestamp: new Date()
+                    });
+                    
+                    // Keep only the last 20 data points
+                    if (historicalData.length > 20) {
+                        historicalData.shift();
+                    }
+                });
+
+                updateChart();
+                updateLastUpdated();
+                
+                // Hide loading indicator
+                setTimeout(() => {
+                    $('#refresh-indicator').removeClass('active');
+                }, 500);
+            }).fail(function() {
+                $('#refresh-indicator').removeClass('active');
+                alert('Failed to fetch arbitrage data. Please check your connection.');
+            });
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: chartType,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Net Profit ($)',
+                        data: [],
+                        borderColor: 'rgba(45, 125, 210, 1)',
+                        backgroundColor: 'rgba(45, 125, 210, 0.2)',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: 'rgba(45, 125, 210, 1)',
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'Time' },
+                            grid: { color: 'rgba(200, 200, 200, 0.2)' }
+                        },
+                        y: { 
+                            title: { display: true, text: 'Net Profit ($)' },
+                            grid: { color: 'rgba(200, 200, 200, 0.2)' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: { size: 14 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            titleFont: { size: 14 },
+                            bodyFont: { size: 14 },
+                            padding: 12
+                        }
+                    },
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            if (!chartInstance) return;
+            
+            // Format timestamps for display
+            const labels = historicalData.map(data => {
+                const time = data.timestamp;
+                return time.getHours().toString().padStart(2, '0') + ':' + 
+                       time.getMinutes().toString().padStart(2, '0') + ':' + 
+                       time.getSeconds().toString().padStart(2, '0');
+            });
+            
+            const profits = historicalData.map(data => data.profit);
+            
+            chartInstance.data.labels = labels;
+            chartInstance.data.datasets[0].data = profits;
+            chartInstance.update();
+        }
+
+        function toggleChartType() {
+            chartType = chartType === 'line' ? 'bar' : 'line';
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            
+            initChart();
+            updateChart();
+        }
+
+        $(document).ready(function () {
+            initChart();
+            fetchArbitrageData();
+            
+            // Refresh data every 10 seconds
+            setInterval(fetchArbitrageData, 10000);
+
+            // Update event handlers
+            $('#updateProfitThreshold').on('click', fetchArbitrageData);
+            $('#profitThreshold, #assetValue, #transactionFee, #slippage').on('change', fetchArbitrageData);
+            $('#toggleChartView').on('click', toggleChartType);
+            
+            // Show tooltips on hover
+            $('.tooltip').each(function() {
+                $(this).hover(
+                    function() {
+                        const tooltipText = $(this).attr('data-tooltip');
+                        $('<div class="tooltip-popup">' + tooltipText + '</div>').appendTo('body')
+                            .css({
+                                top: $(this).offset().top - 30,
+                                left: $(this).offset().left - 50
+                            })
+                            .fadeIn('fast');
+                    },
+                    function() {
+                        $('.tooltip-popup').remove();
+                    }
+                );
+            });
+        });
+    </script>
+</body>
+</html>
